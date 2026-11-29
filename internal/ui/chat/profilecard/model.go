@@ -403,7 +403,7 @@ func (m Model) View() tview.Widget {
 		Footer(ui.Label(footer, m.cfg.Theme.Footer, true))
 	// A Nitro profile theme colors the card's border.
 	if colors := m.themeColors(); len(colors) != 0 {
-		box = box.BorderStyle(tcell.StyleDefault.Foreground(tcell.NewHexColor(int32(colors[0]))))
+		box = box.BorderStyle(tcell.StyleDefault.Foreground(tcell.NewHexColor(int32(borderColor(colors)))))
 	}
 	return card{Widget: box, model: m}
 }
@@ -613,4 +613,31 @@ func (m Model) roleNames(member *discord.Member) []string {
 		names[i] = role.Name
 	}
 	return names
+}
+
+// minBorderLight is how light a border is made at least, from 0 to 255, so that it shows on a dark terminal: the
+// colors of profile themes are often near black, made for a background, not a line.
+const minBorderLight = 150
+
+// borderColor returns the lightest of a profile theme's colors, lightened, keeping its hue, until it shows.
+func borderColor(colors []discord.Color) discord.Color {
+	light := func(c discord.Color) int {
+		r, g, b := int(c>>16&0xff), int(c>>8&0xff), int(c&0xff)
+		return (299*r + 587*g + 114*b) / 1000
+	}
+	best := colors[0]
+	for _, c := range colors[1:] {
+		if light(c) > light(best) {
+			best = c
+		}
+	}
+	l := light(best)
+	if l >= minBorderLight {
+		return best
+	}
+	// Mixed with white just enough: a color of lightness l mixed by t comes to l + t*(255-l).
+	t := float64(minBorderLight-l) / float64(255-l)
+	mix := func(v int) int { return v + int(t*float64(255-v)+0.5) }
+	r, g, b := mix(int(best>>16&0xff)), mix(int(best>>8&0xff)), mix(int(best&0xff))
+	return discord.Color(r<<16 | g<<8 | b)
 }

@@ -229,3 +229,16 @@ func TestNameplateURL(t *testing.T) {
 		t.Fatalf("nameplateURL() = %q, want %q", got, want)
 	}
 }
+
+func TestBorderColorShows(t *testing.T) {
+	for _, colors := range [][]discord.Color{{0x000000}, {0x0a0a0a, 0x101010}, {0x3a1a10}, {0xffffff}, {0x202020, 0xff8800}} {
+		got := borderColor(colors)
+		r, g, b := int(got>>16&0xff), int(got>>8&0xff), int(got&0xff)
+		if light := (299*r + 587*g + 114*b) / 1000; light < minBorderLight-1 {
+			t.Errorf("borderColor(%06x) = %06x, too dark (%d)", colors, int(got), light)
+		}
+	}
+	if got := borderColor([]discord.Color{0x202020, 0xff8800}); got != 0xff8800 {
+		t.Errorf("the lightest theme color is not kept: %06x", int(got))
+	}
+}
