@@ -836,6 +836,12 @@ take wherever the focus is.
 
 Default: `"ctrl+r"`
 
+## keybinds.toggle_browse_channels
+
+Show the channels of the server open, to pick those shown, as Discord's Browse Channels does.
+
+Default: `"alt+c"`
+
 ## keybinds.widen_sidebar
 
 Widen the server list. Its right edge can also be dragged with the mouse.

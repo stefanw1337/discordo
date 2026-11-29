@@ -219,7 +219,7 @@ func (m *Model) applyEvent(event gateway.Event) tview.Cmd {
 		return m.updatePane(paneGuildsTree, event)
 	case *gateway.ThreadUpdateEvent:
 		m.messagesList.SetThread(event.Channel)
-	case *read.UpdateEvent:
+	case *read.UpdateEvent, *gateway.UserGuildSettingsUpdateEvent:
 		return m.updatePane(paneGuildsTree, event)
 	case *gateway.VoiceStateUpdateEvent:
 		return m.updatePane(paneGuildsTree, event)

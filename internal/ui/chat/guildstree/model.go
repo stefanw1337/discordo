@@ -13,6 +13,7 @@ import (
 	"github.com/ayn2op/discordo/internal/config"
 	"github.com/ayn2op/discordo/internal/stream"
 	"github.com/ayn2op/discordo/internal/ui"
+	"github.com/ayn2op/discordo/internal/ui/chat/optin"
 	"github.com/ayn2op/discordo/internal/ui/images"
 	uitree "github.com/ayn2op/discordo/internal/ui/tree"
 	"github.com/ayn2op/discordo/internal/voice"
@@ -86,6 +87,9 @@ type Model struct {
 	// barPressed is the entry of the bar pressed and not yet released, or -1.
 	barPressed int
 
+	// optIns are the channels opted into, in the servers where the user browses channels.
+	optIns *optin.Store
+
 	// treeState keeps which nodes were left open, and the server the bar had open, between runs.
 	treeState *treeState
 }
@@ -102,6 +106,7 @@ func NewModel(cfg *config.Config, state *ningen.State) Model {
 		favorites:     loadFavorites(defaultFavoritesPath()),
 		treeState:     loadTreeState(treeStatePath(cfg)),
 		barPressed:    -1,
+		optIns:        optin.NewStore(),
 		favoriteNodes: make(map[discord.ChannelID]*tree.Node),
 		images:        make(map[discord.URL]images.Widget),
 		guildIcons:    make(map[discord.GuildID]discord.URL),
@@ -324,8 +329,12 @@ func (m Model) createGuildNode(parent *tree.Node, guild discord.Guild) {
 	}
 }
 
-// hidden reports whether channel is left out of the tree: it is muted, or is a channel of a category that is, and hide_muted_channels is set.
+// hidden reports whether channel is left out of the tree: it is muted, or is a channel of a category that is, and
+// hide_muted_channels is set; or it is not opted into, in a server where the user browses channels.
 func (m Model) hidden(channel discord.Channel) bool {
+	if m.optIns != nil && !m.optIns.Shown(channel) {
+		return true
+	}
 	if !m.cfg.UI.GuildsTree.HideMutedChannels {
 		return false
 	}
@@ -1070,7 +1079,21 @@ func (m Model) update(msg tview.Msg) (Model, tview.Cmd) {
 			}
 			m.openInBar(open)
 		}
+		if load := m.loadOptIns(msg.Guilds); load != nil {
+			return m, cmd.Batch{m.LoadImages(), load}
+		}
 		return m, m.LoadImages()
+	case OptInsMsg:
+		for _, guildID := range msg.GuildIDs {
+			m.RefreshGuild(guildID)
+		}
+		return m, nil
+	case *gateway.UserGuildSettingsUpdateEvent:
+		// Changed elsewhere, as in Discord's own client, what is opted into is asked again.
+		if msg.GuildID.IsValid() && m.optIns.Changed(msg.GuildID) {
+			return m, m.loadOptInsOf([]discord.GuildID{msg.GuildID})
+		}
+		return m, nil
 	case images.ChangedMsg:
 		m.setImages(msg)
 		return m, nil

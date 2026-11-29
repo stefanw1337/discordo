@@ -67,7 +67,7 @@ func (k Keybinds) Global() []keybind.Keybind {
 	return []keybind.Keybind{
 		k.ToggleGuildsTree.Keybind, k.ToggleMembersTree.Keybind, k.ToggleChannelsPicker.Keybind, k.ToggleMentionsInbox.Keybind, k.TogglePins.Keybind,
 		k.ToggleSettings.Keybind, k.WidenSidebar.Keybind, k.NarrowSidebar.Keybind,
-		k.AnswerCall.Keybind, k.DeclineCall.Keybind, k.ToggleFriendRequests.Keybind,
+		k.AnswerCall.Keybind, k.DeclineCall.Keybind, k.ToggleFriendRequests.Keybind, k.ToggleBrowseChannels.Keybind,
 		k.ToggleMute.Keybind, k.ToggleDeafen.Keybind, k.LeaveVoice.Keybind,
 		k.ToggleHelp.Keybind, k.ToggleFullHelp.Keybind, k.Suspend.Keybind,
 		k.FocusGuildsTree.Keybind, k.FocusMembersTree.Keybind, k.FocusMessagesList.Keybind, k.FocusComposer.Keybind,
@@ -277,6 +277,8 @@ type Keybinds struct {
 	// Show the friend requests sent to the user, to accept or ignore. Not alt+r, which the AMD and NVIDIA overlays
 	// take wherever the focus is.
 	ToggleFriendRequests Keybind `toml:"toggle_friend_requests"`
+	// Show the channels of the server open, to pick those shown, as Discord's Browse Channels does.
+	ToggleBrowseChannels Keybind `toml:"toggle_browse_channels"`
 	// Widen the server list. Its right edge can also be dragged with the mouse.
 	WidenSidebar Keybind `toml:"widen_sidebar"`
 	// Narrow the server list.
@@ -366,6 +368,7 @@ func defaultKeybinds() Keybinds {
 		AnswerCall:           key("answer", "alt+a"),
 		DeclineCall:          key("decline", "alt+x"),
 		ToggleFriendRequests: key("friend requests", "ctrl+r"),
+		ToggleBrowseChannels: key("browse channels", "alt+c"),
 		NarrowSidebar:        key("narrow list", "alt+-"),
 		ToggleMute:           key("toggle mute", "alt+v"),
 		ToggleDeafen:         key("toggle deafen", "alt+d"),

@@ -22,6 +22,7 @@ import (
 	"github.com/ayn2op/discordo/internal/ui"
 	"github.com/ayn2op/discordo/internal/ui/autocomplete"
 	"github.com/ayn2op/discordo/internal/ui/chat/attachmentspicker"
+	"github.com/ayn2op/discordo/internal/ui/chat/browsechannels"
 	"github.com/ayn2op/discordo/internal/ui/chat/channelspicker"
 	"github.com/ayn2op/discordo/internal/ui/chat/composer"
 	"github.com/ayn2op/discordo/internal/ui/chat/forumposts"
@@ -69,6 +70,8 @@ type Model struct {
 	ringing *incomingCall
 	// friendRequests lists the friend requests sent to the user.
 	friendRequests friendrequests.Model
+	// browseChannels picks the channels shown in a server.
+	browseChannels browsechannels.Model
 	// membersTreeVisible reports whether the members tree is shown right of the messages when the selected channel has members.
 	membersTreeVisible bool
 	// overlay is the picker shown on top, which takes all input.
@@ -186,6 +189,7 @@ func NewModel(cfg *config.Config, token string) Model {
 	m.profileCard = profilecard.NewModel(cfg, m.state)
 	m.mentionsInbox = mentionsinbox.NewModel(cfg, m.state)
 	m.friendRequests = friendrequests.NewModel(cfg, m.state)
+	m.browseChannels = browsechannels.NewModel(cfg, m.state, m.guildsTree.OptIns())
 	m.messageMenu = messagemenu.NewModel(cfg)
 	m.settings = settings.NewModel(cfg)
 	m.programs = programs.NewModel(cfg)
@@ -216,6 +220,7 @@ const (
 	overlayProfileCard
 	overlayMentionsInbox
 	overlayFriendRequests
+	overlayBrowseChannels
 	overlayMessageMenu
 	overlaySettings
 	overlayPrograms
@@ -247,6 +252,8 @@ func (m Model) pickerView() tview.Widget {
 		return m.mentionsInbox.View()
 	case overlayFriendRequests:
 		return m.friendRequests.View()
+	case overlayBrowseChannels:
+		return m.browseChannels.View()
 	case overlayMessageMenu:
 		return m.messageMenu.View()
 	case overlaySettings:
@@ -329,8 +336,12 @@ func (m Model) update(msg tview.Msg) (Model, tview.Cmd) {
 			return m, m.jumpTo(msg.ChannelID, msg.MessageID)
 		}
 		return m, m.navigateToChannel(msg.ChannelID)
-	case friendrequests.CancelMsg:
+	case friendrequests.CancelMsg, browsechannels.CancelMsg:
 		m.overlay = overlayNone
+		return m, nil
+	case browsechannels.ChangedMsg:
+		m.guildsTree.RefreshGuild(msg.GuildID)
+		m.browseChannels, _ = m.browseChannels.Update(msg)
 		return m, nil
 	case friendrequests.AnsweredMsg:
 		// The list shows what is left once the relationship event arrives; it is listed again meanwhile.
@@ -345,7 +356,7 @@ func (m Model) update(msg tview.Msg) (Model, tview.Cmd) {
 			paste = m.composer.PasteImage()
 		}
 		return m, cmd.Batch{paste, listenPaste(m.pasteKeys)}
-	case guildstree.VoiceMsg:
+	case guildstree.VoiceMsg, guildstree.OptInsMsg:
 		return m, m.updatePane(paneGuildsTree, msg)
 	case tview.FocusMsg:
 		m.windowUnfocused = !msg.Focused
@@ -646,6 +657,18 @@ func (m Model) update(msg tview.Msg) (Model, tview.Cmd) {
 			return m, m.answerCall()
 		case keybind.Matches(msg, keybinds.DeclineCall.Keybind) && m.ringing != nil:
 			return m, m.declineCall()
+		case keybind.Matches(msg, keybinds.ToggleBrowseChannels.Keybind):
+			if m.overlay == overlayBrowseChannels {
+				m.overlay = overlayNone
+				return m, nil
+			}
+			guildID := m.currentGuildID()
+			if !guildID.IsValid() {
+				return m, nil
+			}
+			m.browseChannels.Open(guildID)
+			m.overlay = overlayBrowseChannels
+			return m, nil
 		case keybind.Matches(msg, keybinds.ToggleFriendRequests.Keybind):
 			if m.overlay == overlayFriendRequests {
 				m.overlay = overlayNone
@@ -733,6 +756,8 @@ func (m *Model) route(msg tview.Msg) tview.Cmd {
 		m.gifPicker, cmd = m.gifPicker.Update(msg)
 	case overlayFriendRequests:
 		m.friendRequests, cmd = m.friendRequests.Update(msg)
+	case overlayBrowseChannels:
+		m.browseChannels, cmd = m.browseChannels.Update(msg)
 	default:
 		cmd = m.updatePane(m.focused, msg)
 	}
@@ -960,4 +985,22 @@ func (m Model) View() tview.Widget {
 		ui.NewBackdrop(m.cfg.Theme.Dialog.BackgroundStyle.Style),
 		center.New(column.New(picker).Width(width).Height(height)),
 	)
+}
+
+// currentGuildID returns the server of what is selected in the guilds tree, or else of the channel open, or none.
+func (m Model) currentGuildID() discord.GuildID {
+	if node := m.guildsTree.CurrentNode(); node != nil {
+		switch ref := node.Reference().(type) {
+		case discord.GuildID:
+			return ref
+		case discord.ChannelID:
+			if channel, err := m.state.Cabinet.Channel(ref); err == nil && channel.GuildID.IsValid() {
+				return channel.GuildID
+			}
+		}
+	}
+	if m.selectedChannel != nil {
+		return m.selectedChannel.GuildID
+	}
+	return 0
 }
