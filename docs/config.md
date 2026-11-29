@@ -805,6 +805,12 @@ Show the messages that recently mentioned you, your roles, @everyone or @here, i
 
 Default: `"alt+i"`
 
+## keybinds.toggle_pins
+
+Show the messages pinned in the channel open, to jump to one.
+
+Default: `"ctrl+o"`
+
 ## keybinds.toggle_settings
 
 Show the settings page, where settings are changed and saved to the config file.

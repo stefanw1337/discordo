@@ -669,6 +669,17 @@ func (m Model) update(msg tview.Msg) (Model, tview.Cmd) {
 			}
 			m.overlay = overlayMentionsInbox
 			return m, m.mentionsInbox.Open()
+		case keybind.Matches(msg, keybinds.TogglePins.Keybind):
+			if m.overlay == overlayMentionsInbox {
+				m.overlay = overlayNone
+				return m, nil
+			}
+			channel := m.selectedChannel
+			if channel == nil {
+				return m, nil
+			}
+			m.overlay = overlayMentionsInbox
+			return m, m.mentionsInbox.OpenPins(*channel)
 		// The guilds tree is what the voice channel joined is in.
 		case keybind.Matches(msg, keybinds.ToggleMute.Keybind, keybinds.ToggleDeafen.Keybind, keybinds.LeaveVoice.Keybind):
 			return m, m.updatePane(paneGuildsTree, msg)

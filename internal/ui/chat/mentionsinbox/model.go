@@ -1,4 +1,5 @@
-// Package mentionsinbox lists the messages that recently mentioned the user, across every server and DM, and jumps to the one picked.
+// Package mentionsinbox lists the messages that recently mentioned the user, across every server and DM, or those
+// pinned in a channel, and jumps to the one picked.
 package mentionsinbox
 
 import (
@@ -28,6 +29,8 @@ type Model struct {
 	state *ningen.State
 	// request numbers the loads, so that the answer to one replaced by another is dropped.
 	request int
+	// empty is what is shown when there are no messages.
+	empty string
 }
 
 func NewModel(cfg *config.Config, state *ningen.State) Model {
@@ -36,6 +39,19 @@ func NewModel(cfg *config.Config, state *ningen.State) Model {
 
 // Open shows that the mentions are loading and asks Discord for them.
 func (m *Model) Open() tview.Cmd {
+	m.SetTitle("Mentions")
+	m.empty = "No recent mentions"
+	return m.load(fetch)
+}
+
+// OpenPins shows the messages pinned in channel, newest pinned first.
+func (m *Model) OpenPins(channel discord.Channel) tview.Cmd {
+	m.SetTitle("Pinned in " + ui.ChannelToString(channel, m.cfg.Icons, m.state))
+	m.empty = "Nothing is pinned here"
+	return m.load(func(client *api.Client) ([]discord.Message, error) { return fetchPins(client, channel.ID) })
+}
+
+func (m *Model) load(fetch func(*api.Client) ([]discord.Message, error)) tview.Cmd {
 	m.request++
 	m.SetItems(picker.Items{notice("Loading...")})
 	request, client := m.request, m.state.Client
@@ -43,6 +59,35 @@ func (m *Model) Open() tview.Cmd {
 		messages, err := fetch(client)
 		return loadedMsg{request: request, messages: messages, err: err}
 	})
+}
+
+// fetchPins asks Discord for the messages pinned in channelID, as its client does, all of them, page by page.
+func fetchPins(client *api.Client, channelID discord.ChannelID) ([]discord.Message, error) {
+	type pin struct {
+		PinnedAt discord.Timestamp `json:"pinned_at"`
+		Message  discord.Message   `json:"message"`
+	}
+	type page struct {
+		Items   []pin `json:"items"`
+		HasMore bool  `json:"has_more"`
+	}
+	var messages []discord.Message
+	before := ""
+	for range 10 {
+		endpoint := api.EndpointChannels + channelID.String() + "/messages/pins?limit=50" + before
+		got, err := client.RequestJSON[page]("GET", endpoint)
+		if err != nil {
+			return messages, err
+		}
+		for _, p := range got.Items {
+			messages = append(messages, p.Message)
+		}
+		if !got.HasMore || len(got.Items) == 0 {
+			break
+		}
+		before = "&before=" + got.Items[len(got.Items)-1].PinnedAt.Time().UTC().Format("2006-01-02T15:04:05.000Z07:00")
+	}
+	return messages, nil
 }
 
 // fetch asks Discord for the newest messages that mentioned the user, their roles, @everyone or @here.
@@ -76,9 +121,9 @@ func (m Model) Update(msg tview.Msg) (Model, tview.Cmd) {
 		switch {
 		case msg.err != nil:
 			slog.Error("failed to load mentions", "err", msg.err)
-			m.SetItems(picker.Items{notice("Could not load mentions: " + msg.err.Error())})
+			m.SetItems(picker.Items{notice("Could not load them: " + msg.err.Error())})
 		case len(msg.messages) == 0:
-			m.SetItems(picker.Items{notice("No recent mentions")})
+			m.SetItems(picker.Items{notice(m.empty)})
 		default:
 			items := make(picker.Items, len(msg.messages))
 			for i, message := range msg.messages {

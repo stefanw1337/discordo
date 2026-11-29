@@ -65,7 +65,7 @@ func (k Keybind) MarshalTOML() ([]byte, error) {
 // Global returns the keybinds that act wherever the focus is.
 func (k Keybinds) Global() []keybind.Keybind {
 	return []keybind.Keybind{
-		k.ToggleGuildsTree.Keybind, k.ToggleMembersTree.Keybind, k.ToggleChannelsPicker.Keybind, k.ToggleMentionsInbox.Keybind,
+		k.ToggleGuildsTree.Keybind, k.ToggleMembersTree.Keybind, k.ToggleChannelsPicker.Keybind, k.ToggleMentionsInbox.Keybind, k.TogglePins.Keybind,
 		k.ToggleSettings.Keybind, k.WidenSidebar.Keybind, k.NarrowSidebar.Keybind,
 		k.AnswerCall.Keybind, k.DeclineCall.Keybind, k.ToggleFriendRequests.Keybind,
 		k.ToggleMute.Keybind, k.ToggleDeafen.Keybind, k.LeaveVoice.Keybind,
@@ -266,6 +266,8 @@ type Keybinds struct {
 	ToggleChannelsPicker Keybind `toml:"toggle_channels_picker"`
 	// Show the messages that recently mentioned you, your roles, @everyone or @here, in any server or DM, and jump to the one picked.
 	ToggleMentionsInbox Keybind `toml:"toggle_mentions_inbox"`
+	// Show the messages pinned in the channel open, to jump to one.
+	TogglePins Keybind `toml:"toggle_pins"`
 	// Show the settings page, where settings are changed and saved to the config file.
 	ToggleSettings Keybind `toml:"toggle_settings"`
 	// Answer the call ringing the user, which the foot of the messages tells of.
@@ -358,6 +360,7 @@ func defaultKeybinds() Keybinds {
 		ToggleMembersTree:    key("toggle members", "alt+m"),
 		ToggleChannelsPicker: key("channels picker", "ctrl+k"),
 		ToggleMentionsInbox:  key("mentions", "alt+i"),
+		TogglePins:           key("pins", "ctrl+o"),
 		ToggleSettings:       key("settings", "ctrl+s", "alt+,"),
 		WidenSidebar:         key("widen list", "alt+="),
 		AnswerCall:           key("answer", "alt+a"),

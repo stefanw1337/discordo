@@ -445,3 +445,41 @@ func TestModelHidden(t *testing.T) {
 		}
 	}
 }
+
+func TestModelThreadsUnderTheirChannels(t *testing.T) {
+	s := ningen.FromState(state.NewWithStore("", defaultstore.New()))
+	me := discord.User{ID: 2}
+	guild := discord.Guild{ID: 1, Name: "guild", OwnerID: me.ID}
+	category := discord.Channel{ID: 10, GuildID: guild.ID, Type: discord.GuildCategory, Name: "category", Position: 0}
+	text := discord.Channel{ID: 11, GuildID: guild.ID, Type: discord.GuildText, Name: "general", ParentID: category.ID, Position: 5}
+	// A thread has no position of its own, so it sorts before the channel it is in.
+	thread := discord.Channel{ID: 20, GuildID: guild.ID, Type: discord.GuildPublicThread, Name: "thread", ParentID: text.ID}
+	archived := discord.Channel{ID: 21, GuildID: guild.ID, Type: discord.GuildPublicThread, Name: "old", ParentID: text.ID,
+		ThreadMetadata: &discord.ThreadMetadata{Archived: true}}
+	if err := errors.Join(
+		s.MyselfSet(me, false),
+		s.GuildSet(&guild, false),
+		s.MemberSet(guild.ID, &discord.Member{User: me}, false),
+		s.RoleSet(guild.ID, &discord.Role{ID: discord.RoleID(guild.ID)}, false),
+		s.ChannelSet(&category, false),
+		s.ChannelSet(&text, false),
+		s.ChannelSet(&thread, false),
+		s.ChannelSet(&archived, false),
+	); err != nil {
+		t.Fatal(err)
+	}
+	s.State.Call(&gateway.ReadyEvent{User: me})
+	cfg := config.Default()
+	m := NewModel(&cfg, s)
+	m.root.ClearChildren()
+	m.createGuildNode(m.root, guild)
+	m.selectNode(m.guildNodes[guild.ID])
+
+	node := m.channelNodes[thread.ID]
+	if node == nil || !slices.Contains(m.channelNodes[text.ID].Children(), node) {
+		t.Fatal("the thread is not under its channel")
+	}
+	if m.channelNodes[archived.ID] != nil {
+		t.Fatal("an archived thread is shown")
+	}
+}

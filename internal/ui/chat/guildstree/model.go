@@ -726,13 +726,25 @@ func (m Model) createChannelNodes(node *tree.Node, channels []discord.Channel) {
 	}
 
 	for _, channel := range channels {
-		if !channel.ParentID.IsValid() {
+		if !channel.ParentID.IsValid() || isThread(channel.Type) {
 			continue
 		}
 
 		// Parent categories are inserted earlier in this function, so this lookup is O(1) and avoids per-channel subtree walks.
 		if parent := m.channelNodes[channel.ParentID]; parent != nil {
 			m.createChannelNode(parent, channel)
+		}
+	}
+
+	// The threads the user is in come under their channels, once those are all made, as Discord shows them, whichever
+	// comes first in channels. Those archived are left out.
+	for _, thread := range channels {
+		if !isThread(thread.Type) || thread.ThreadMetadata != nil && thread.ThreadMetadata.Archived {
+			continue
+		}
+		if parent := m.channelNodes[thread.ParentID]; parent != nil {
+			m.createChannelNode(parent, thread)
+			parent.Expand()
 		}
 	}
 
